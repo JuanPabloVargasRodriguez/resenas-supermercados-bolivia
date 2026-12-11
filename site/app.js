@@ -50,6 +50,49 @@ function grafico(id, cfg) {
   return graficos[id];
 }
 
+/* Gráficos del explorador: se crean cuando entran en pantalla (para que se vea la animación)
+   y, si ya existen, se actualizan en su lugar para que las barras y líneas transicionen. */
+const pendientes = {}, yaVisibles = new Set();
+const obsGraficos = new IntersectionObserver(ents => ents.forEach(e => {
+  if (!e.isIntersecting) return;
+  const id = e.target.id;
+  yaVisibles.add(id); obsGraficos.unobserve(e.target);
+  if (pendientes[id]) { grafico(id, pendientes[id]); delete pendientes[id]; }
+}), { threshold: .25 });
+
+function dibujar(id, cfg) {
+  const g = graficos[id];
+  if (g) {
+    g.data.labels = cfg.data.labels;
+    cfg.data.datasets.forEach((d, i) => { if (g.data.datasets[i]) Object.assign(g.data.datasets[i], d); else g.data.datasets.push(d); });
+    g.data.datasets.length = cfg.data.datasets.length;
+    g.options = cfg.options;
+    g.update();
+    return;
+  }
+  if (MOV_REDUCIDO || yaVisibles.has(id)) { grafico(id, cfg); return; }
+  pendientes[id] = cfg;
+  obsGraficos.observe($(id));
+}
+
+// Barras que aparecen una tras otra solo la primera vez; después, transiciones suaves.
+const escalonado = (paso = 22) => MOV_REDUCIDO ? {} : {
+  delay: c => (c.type === "data" && c.mode === "default" && !c.chart.$listo) ? c.dataIndex * paso + c.datasetIndex * 60 : 0,
+  onComplete: c => { c.chart.$listo = true; },
+};
+
+// Línea que se dibuja de izquierda a derecha (patrón "progressive line" de Chart.js).
+function lineaProgresiva(n, total = 1500) {
+  if (MOV_REDUCIDO) return {};
+  const d = total / Math.max(n, 1);
+  const yPrevio = c => c.index === 0 ? c.chart.scales.y.getPixelForValue(0)
+    : c.chart.getDatasetMeta(c.datasetIndex).data[c.index - 1].getProps(["y"], true).y;
+  return {
+    x: { type: "number", easing: "linear", duration: d, from: NaN, delay(c) { if (c.type !== "data" || c.xIniciado) return 0; c.xIniciado = true; return c.index * d; } },
+    y: { type: "number", easing: "linear", duration: d, from: yPrevio, delay(c) { if (c.type !== "data" || c.yIniciado) return 0; c.yIniciado = true; return c.index * d; } },
+  };
+}
+
 // Línea de referencia vertical (promedio) para barras horizontales.
 const lineaRef = {
   id: "lineaRef",
@@ -224,7 +267,7 @@ function escenaKetal() {
         order: k ? 0 : 1,
         data: tri.map(q => { const x = D.trimestral.find(t => t.cadena === c && t.trimestre === q && t.resenas >= 10); return x ? x.pct_negativas : null; }) };
     }) },
-    options: { interaction: { mode: "nearest", intersect: false },
+    options: { interaction: { mode: "nearest", intersect: false }, animations: lineaProgresiva(tri.length, 1800),
       plugins: { legend: { position: "top", align: "start" },
         tooltip: { callbacks: { label: c => { const q = tri[c.dataIndex]; const x = D.trimestral.find(t => t.cadena === c.dataset.label && t.trimestre === q);
           return x ? `${c.dataset.label}: ${fmt(x.pct_negativas)} % de ${x.resenas} reseñas` : ""; } } } },
@@ -243,7 +286,7 @@ function cfgPalabras() {
     type: "bar",
     data: { labels: pal.map(p => p.variable), datasets: [{ data: pal.map(p => p.coeficiente),
       backgroundColor: pal.map(p => p.coeficiente > 0 ? C.queja : C.sinQueja), barPercentage: .8 }] },
-    options: { indexAxis: "y",
+    options: { indexAxis: "y", animation: escalonado(45),
       plugins: { legend: { display: false },
         tooltip: { callbacks: { label: c => [`coeficiente ${fmt(pal[c.dataIndex].coeficiente, 2)}`, `SHAP medio |valor| ${fmt(pal[c.dataIndex].shap_medio_abs, 3)}`,
           pal[c.dataIndex].coeficiente > 0 ? "empuja hacia queja" : "aleja de la queja"] } } },
@@ -257,7 +300,7 @@ function cfgMetricas() {
     type: "bar",
     data: { labels: nom.map(n => n.replace("referencia: ", "ref.: ")), datasets: [
       { label: "F1", data: nom.map(n => m[n].f1_negativa), backgroundColor: nom.map((_, i) => i === 0 ? COLORES.Hipermaxi : C.neutro), barPercentage: .6 }] },
-    options: { plugins: { legend: { display: false },
+    options: { animation: escalonado(180), plugins: { legend: { display: false },
         tooltip: { callbacks: { label: c => { const v = m[nom[c.dataIndex]]; return [`F1 ${fmt(v.f1_negativa, 2)}`, `Precisión ${fmt(v.precision_negativa, 2)} · Recall ${fmt(v.recall_negativa, 2)}`, `AP ${fmt(v.precision_promedio_AP, 2)}`]; } } } },
       scales: { y: ejeX("F1 de la clase negativa", { beginAtZero: true, max: 1 }), x: sinGrilla({ ticks: { color: C.tinta, font: { weight: "600" } } }) } },
   };
@@ -306,6 +349,18 @@ function filtros() {
 }
 const pasa = (x, f) => (!f.cadena || x.cadena === f.cadena) && (!f.region || x.region === f.region);
 
+// Pasar el cursor por una cadena de la leyenda resalta sus barras; un clic filtra por ella.
+function resaltarCadena(cadena) {
+  const g = graficos["g-sucursales"]; if (!g) return;
+  const f = filtros();
+  const d = D.sucursales.filter(s => pasa(s, f) && (f.cerradas || !s.cerrado) && s.total_resenas >= 100).sort((a, b) => b.pct_negativas - a.pct_negativas);
+  g.data.datasets[0].backgroundColor = d.map(s => {
+    const base = s.cerrado ? alfa(COLORES[s.cadena], .35) : COLORES[s.cadena];
+    return !cadena || s.cadena === cadena ? base : alfa(COLORES[s.cadena], .12);
+  });
+  g.update();
+}
+
 function llenarFiltros() {
   const cad = Object.keys(COLORES).filter(c => D.sucursales.some(s => s.cadena === c));
   const reg = [...new Set(D.sucursales.map(s => s.region))].sort();
@@ -318,8 +373,13 @@ function llenarFiltros() {
   $("f-limpiar").addEventListener("click", () => { $("f-cadena").value = ""; $("f-region").value = ""; $("f-cerradas").checked = false; pintar(); });
   $("f-errores").addEventListener("change", tablaPredicciones);
   let t; $("f-buscar").addEventListener("input", () => { clearTimeout(t); t = setTimeout(tablaPredicciones, 200); });
-  $("leyenda-cadenas").innerHTML = cad.map(c => `<span><i class="punto" style="background:${COLORES[c]}"></i>${esc(c)}</span>`).join("") +
+  $("leyenda-cadenas").innerHTML = cad.map(c => `<button type="button" class="chip-cadena" data-cadena="${esc(c)}" title="Filtrar por ${esc(c)}"><i class="punto" style="background:${COLORES[c]}"></i>${esc(c)}</button>`).join("") +
     `<span><i class="punto" style="background:${alfa(COLORES.Ketal, .35)};outline:1px dashed ${C.tinta2}"></i>Cerrada</span>`;
+  document.querySelectorAll(".chip-cadena").forEach(b => {
+    b.addEventListener("mouseenter", () => resaltarCadena(b.dataset.cadena));
+    b.addEventListener("mouseleave", () => resaltarCadena(null));
+    b.addEventListener("click", () => { $("f-cadena").value = $("f-cadena").value === b.dataset.cadena ? "" : b.dataset.cadena; pintar(); });
+  });
 }
 
 // Indicadores con las mismas fórmulas que src/procesar.py
@@ -331,6 +391,7 @@ function calcular(f) {
   return { suc, tot, pct: tot ? neg / tot * 100 : null, cal };
 }
 
+let kpisVistos = false;
 function kpis(f) {
   const { suc, tot, pct, cal } = calcular(f);
   const I = D.indicadores, glob = I.pct_negativas.valor;
@@ -346,10 +407,16 @@ function kpis(f) {
   ];
   const cont = $("kpis");
   if (!cont.childElementCount) {
-    cont.innerHTML = tarjetas.map(t => `<div class="kpi revela" style="--c:${t.c}"><div class="nombre">${esc(t.n)}</div>
+    cont.innerHTML = tarjetas.map((t, i) => `<div class="kpi revela" style="--c:${t.c};transition-delay:${i * 90}ms"><div class="nombre">${esc(t.n)}</div>
       <div class="valor" id="kpi-${t.k}">0</div><div id="kpi-${t.k}-x"></div><div class="formula" id="kpi-${t.k}-f"></div></div>`).join("");
     cont.querySelectorAll(".revela").forEach(e => revelador.observe(e));
   }
+  if (!kpisVistos) return pct;   // la cuenta animada empieza cuando las tarjetas se ven
+  const primera = !cont.dataset.listo;
+  cont.dataset.listo = "1";
+  if (!primera && !MOV_REDUCIDO) cont.querySelectorAll(".kpi").forEach(k => {
+    k.classList.remove("pulso"); void k.offsetWidth; k.classList.add("pulso");
+  });
   tarjetas.forEach(t => {
     animarNumero($(`kpi-${t.k}`), t.v, t.dec, t.suf);
     $(`kpi-${t.k}-x`).innerHTML = t.extra || "";
@@ -363,13 +430,13 @@ function gSucursales(f, prom) {
     .sort((a, b) => b.pct_negativas - a.pct_negativas);
   $("caja-sucursales").style.height = Math.max(220, d.length * 19 + 70) + "px";
   const etiqueta = s => s.sucursal + (s.cerrado ? " (cerrada)" : "");
-  grafico("g-sucursales", {
+  dibujar("g-sucursales", {
     type: "bar",
     data: { labels: d.map(etiqueta), datasets: [{ data: d.map(s => s.pct_negativas),
       backgroundColor: d.map(s => s.cerrado ? alfa(COLORES[s.cadena], .35) : COLORES[s.cadena]),
       borderColor: d.map(s => s.cerrado ? C.tinta2 : "transparent"), borderWidth: d.map(s => s.cerrado ? 1 : 0),
       borderDash: [3, 3], barPercentage: .82, categoryPercentage: .9 }] },
-    options: { indexAxis: "y",
+    options: { indexAxis: "y", animation: escalonado(18),
       plugins: { legend: { display: false }, lineaRef: { valor: prom, visible: prom != null, texto: `media del filtro ${fmt(prom)} %` },
         tooltip: { callbacks: { title: c => etiqueta(d[c[0].dataIndex]), label: c => { const s = d[c.dataIndex];
           return [`${fmt(s.pct_negativas)} % de reseñas negativas`, `Calificación ${fmt(s.calificacion)} ★ con ${fmt(s.total_resenas, 0)} reseñas`,
@@ -377,7 +444,7 @@ function gSucursales(f, prom) {
       scales: { x: ejeX("% de reseñas con 1 o 2 estrellas", { beginAtZero: true }), y: sinGrilla({ ticks: { autoSkip: false, font: { size: 11 } } }) } },
   });
   $("t-sucursales").innerHTML = `<thead><tr><th>Sucursal</th><th>Cadena</th><th>Región</th><th class="num">% negativas</th><th class="num">Calificación</th><th class="num">Reseñas</th><th>Estado</th></tr></thead><tbody>` +
-    d.map(s => `<tr><td>${esc(s.sucursal)}</td><td><i class="punto" style="background:${COLORES[s.cadena]}"></i>${esc(s.cadena)}</td><td>${esc(s.region)}</td>
+    d.map((s, i) => `<tr style="--i:${Math.min(i, 20)}"><td>${esc(s.sucursal)}</td><td><i class="punto" style="background:${COLORES[s.cadena]}"></i>${esc(s.cadena)}</td><td>${esc(s.region)}</td>
       <td class="num">${fmt(s.pct_negativas)}</td><td class="num">${fmt(s.calificacion)}</td><td class="num">${fmt(s.total_resenas, 0)}</td><td>${s.cerrado ? "Cerrada" : "Activa"}</td></tr>`).join("") + "</tbody>";
 }
 
@@ -385,12 +452,12 @@ function gTrimestre(f) {
   const d = D.trimestral.filter(t => (!f.cadena || t.cadena === f.cadena) && t.resenas >= 5);
   const tri = [...new Set(D.trimestral.map(t => t.trimestre))].sort();
   const cad = Object.keys(COLORES).filter(c => d.some(t => t.cadena === c));
-  grafico("g-trimestre", {
+  dibujar("g-trimestre", {
     type: "line",
     data: { labels: tri.map(q => q.replace("Q", " T")), datasets: cad.map(c => ({ label: c, borderColor: COLORES[c], backgroundColor: COLORES[c],
       pointBorderColor: "#fff", pointBorderWidth: 2, pointRadius: 4, spanGaps: true, tension: .3,
       data: tri.map(q => { const x = d.find(t => t.cadena === c && t.trimestre === q); return x ? x.pct_negativas : null; }) })) },
-    options: { interaction: { mode: "index", intersect: false },
+    options: { interaction: { mode: "index", intersect: false }, animations: lineaProgresiva(tri.length),
       plugins: { legend: { position: "top", align: "start" },
         tooltip: { callbacks: { label: c => { const x = d.find(t => t.cadena === c.dataset.label && t.trimestre === tri[c.dataIndex]);
           return x ? `${c.dataset.label}: ${fmt(x.pct_negativas)} % (${x.resenas} reseñas)` : ""; } } } },
@@ -402,10 +469,10 @@ function gTemas(f) {
   const suma = {};
   D.temas.filter(t => pasa(t, f)).forEach(t => { suma[t.tema] = (suma[t.tema] || 0) + t.menciones; });
   const top = Object.entries(suma).sort((a, b) => b[1] - a[1]).slice(0, 10);
-  grafico("g-temas", {
+  dibujar("g-temas", {
     type: "bar",
     data: { labels: top.map(t => t[0]), datasets: [{ data: top.map(t => t[1]), backgroundColor: f.cadena ? COLORES[f.cadena] : C.sinQueja, barPercentage: .75 }] },
-    options: { indexAxis: "y", plugins: { legend: { display: false }, tooltip: { callbacks: { label: c => `${fmt(c.raw, 0)} menciones` } } },
+    options: { indexAxis: "y", animation: escalonado(60), plugins: { legend: { display: false }, tooltip: { callbacks: { label: c => `${fmt(c.raw, 0)} menciones` } } },
       scales: { x: ejeX("menciones", { beginAtZero: true }), y: sinGrilla({ ticks: { color: C.tinta } }) } },
   });
 }
@@ -424,9 +491,9 @@ function modelo() {
   $("barras-f1").innerHTML = filas.map(([n, v], i) =>
     `<div class="fila ${i === 0 ? "modelo" : ""}"><span>${esc(n.replace("referencia: ", "ref.: "))}</span><div class="pista-f1"><i data-w="${v.f1_negativa * 100}"></i></div><b>${fmt(v.f1_negativa, 2)}</b></div>`).join("");
   new IntersectionObserver((ents, o) => ents.forEach(e => {
-    if (e.isIntersecting) { e.target.querySelectorAll("i[data-w]").forEach(i => { i.style.width = i.dataset.w + "%"; }); o.disconnect(); }
+    if (e.isIntersecting) { e.target.classList.add("visible"); e.target.querySelectorAll("i[data-w]").forEach(i => { i.style.width = i.dataset.w + "%"; }); o.disconnect(); }
   }), { threshold: .4 }).observe($("barras-f1"));
-  alVer($("g-palabras"), () => grafico("g-palabras", cfgPalabras()));
+  dibujar("g-palabras", cfgPalabras());
 }
 
 function tablaPredicciones() {
@@ -441,10 +508,10 @@ function tablaPredicciones() {
     `(incluye reseñas usadas para entrenar, así que es optimista; la medida honesta es la tabla de prueba). Mostrando ${fmt(Math.min(d.length, 300), 0)} de ${fmt(d.length, 0)}.`;
   $("t-pred").innerHTML =
     `<thead><tr><th>Fecha</th><th>Sucursal</th><th class="num">★</th><th>Real</th><th>Prob. de queja</th><th>Texto</th></tr></thead><tbody>` +
-    (d.length ? d.slice(0, 300).map(p => {
+    (d.length ? d.slice(0, 300).map((p, i) => {
       const real = p.negativa ? `<span class="chip neg">negativa</span>` : `<span class="chip pos">no negativa</span>`;
       const err = p.prediccion !== p.negativa ? ` <span class="chip err">error</span>` : "";
-      return `<tr><td class="num">${esc(p.fecha)}${p.nueva ? " <span class='chip nueva'>nueva</span>" : ""}</td><td>${esc(p.sucursal)}</td><td class="num">${p.estrellas}</td>` +
+      return `<tr style="--i:${Math.min(i, 20)}"><td class="num">${esc(p.fecha)}${p.nueva ? " <span class='chip nueva'>nueva</span>" : ""}</td><td>${esc(p.sucursal)}</td><td class="num">${p.estrellas}</td>` +
         `<td>${real}</td><td><div class="prob"><span class="barra-p"><i style="width:${p.prob_negativa * 100}%"></i></span><b class="num">${fmt(p.prob_negativa * 100, 0)} %</b></div>${err}</td><td>${esc(p.texto)}</td></tr>`;
     }).join("") : `<tr><td colspan="6">Ninguna reseña cumple el filtro.</td></tr>`) + "</tbody>";
 }
@@ -503,6 +570,8 @@ function navegacion() {
 
 function pintar() {
   const f = filtros();
+  document.querySelectorAll(".chip-cadena").forEach(b => b.classList.toggle("activo", b.dataset.cadena === f.cadena));
+  $("f-limpiar").classList.toggle("hay-filtro", !!(f.cadena || f.region || f.cerradas));
   const prom = kpis(f);
   gSucursales(f, prom); gTrimestre(f); gTemas(f); tablaPredicciones();
 }
@@ -516,7 +585,8 @@ window.addEventListener("DOMContentLoaded", async () => {
     $("contenido").hidden = false;
     llenarFiltros(); modelo(); hallazgos(); monitoreo();
     montarHistoria();
-    alVer($("explorar"), pintar);
+    pintar();
+    alVer($("kpis"), () => { kpisVistos = true; kpis(filtros()); });
     tablaPredicciones();
     document.querySelectorAll(".revela").forEach(e => revelador.observe(e));
     navegacion();

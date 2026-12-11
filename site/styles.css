@@ -235,3 +235,109 @@ select:focus,input:focus,button:focus-visible,a:focus-visible{outline:none;borde
   *,*::before,*::after{animation-duration:.01ms!important;animation-delay:0s!important;transition-duration:.01ms!important}
   .revela,.aparece{opacity:1;transform:none}
 }
+
+/* ================= Animaciones del explorador, modelo, conclusiones y método ================= */
+
+/* Encabezados de sección: la etiqueta se desliza con una línea, el título se descubre y el texto aparece */
+.seccion-cab .eyebrow{display:inline-flex;align-items:center;gap:10px}
+.seccion-cab .eyebrow::before{content:"";height:2px;width:0;background:currentColor;transition:width .7s cubic-bezier(.2,.8,.2,1) .1s}
+.seccion-cab.visible .eyebrow::before{width:28px}
+.seccion-cab h2{clip-path:inset(0 100% 0 0);transition:clip-path 1s cubic-bezier(.7,0,.2,1) .15s}
+.seccion-cab.visible h2{clip-path:inset(0 0 0 0)}
+.seccion-cab .sub{opacity:0;transform:translateY(10px);transition:opacity .7s .55s,transform .7s .55s}
+.seccion-cab.visible .sub{opacity:1;transform:none}
+
+/* Fondo vivo y sutil en cada sección */
+.seccion{position:relative;overflow:hidden}
+.seccion::before{content:"";position:absolute;width:640px;height:640px;border-radius:50%;top:-220px;right:-200px;
+  background:radial-gradient(circle,rgba(37,125,224,.09),transparent 65%);animation:deriva 18s ease-in-out infinite alternate;pointer-events:none}
+.seccion.alterna::before{left:-220px;right:auto;background:radial-gradient(circle,rgba(242,166,0,.10),transparent 65%)}
+.seccion>.wrap{position:relative}
+@keyframes deriva{to{transform:translate(-90px,120px) scale(1.15)}}
+
+/* Tarjetas: aparecen escalonadas y se elevan al pasar el cursor */
+.tarjeta,.kpi,.pipeline li{transition:opacity .8s cubic-bezier(.2,.8,.2,1),transform .8s cubic-bezier(.2,.8,.2,1),box-shadow .3s}
+.grid2>.tarjeta:nth-child(2){transition-delay:.12s}
+.tarjeta.visible:hover,.kpi.visible:hover{transform:translateY(-4px);box-shadow:0 2px 4px rgba(13,19,33,.06),0 18px 40px rgba(13,19,33,.10);transition-delay:0s}
+.revela.kpi{transform:translateY(28px) scale(.96)}
+.revela.kpi.visible{transform:none}
+
+/* KPI: barra lateral que crece y destello cuando cambia el filtro */
+.kpi::before{transform:scaleY(0);transform-origin:top;transition:transform .9s cubic-bezier(.2,.8,.2,1) .2s}
+.kpi.visible::before{transform:scaleY(1)}
+.kpi::after{content:"";position:absolute;inset:0;background:linear-gradient(100deg,transparent 30%,rgba(255,255,255,.75) 50%,transparent 70%);transform:translateX(-110%);pointer-events:none}
+.kpi.pulso::after{animation:brillo .9s ease}
+.kpi.pulso .valor{animation:latido .6s ease}
+@keyframes brillo{to{transform:translateX(110%)}}
+@keyframes latido{40%{transform:scale(1.06)}}
+.kpi .estado{animation:aparece .5s both}
+
+/* Filtros */
+.filtros{transition:box-shadow .3s}
+.limpiar.hay-filtro{border-color:var(--queja);color:var(--queja);animation:llamar 1.6s ease-in-out 2}
+@keyframes llamar{50%{box-shadow:0 0 0 4px rgba(220,60,61,.15)}}
+.chip-cadena{display:inline-flex;align-items:center;gap:6px;font:inherit;font-size:.85rem;color:var(--tinta-2);background:#fff;border:1px solid var(--linea);border-radius:999px;padding:3px 10px;cursor:pointer;transition:background .2s,border-color .2s,color .2s,transform .2s}
+.chip-cadena:hover{transform:translateY(-1px);border-color:#c9ced6;color:var(--tinta)}
+.chip-cadena.activo{background:var(--oscuro);color:#fff;border-color:var(--oscuro)}
+
+/* Filas de tablas: entran en cascada cada vez que cambian los datos */
+.tabla tbody tr{animation:fila .45s cubic-bezier(.2,.8,.2,1) both;animation-delay:calc(var(--i,0) * 28ms)}
+@keyframes fila{from{opacity:0;transform:translateY(8px)}}
+.prob .barra-p i{animation:llenar 1s cubic-bezier(.2,.8,.2,1) both;animation-delay:calc(var(--i,0) * 28ms + .15s);transform-origin:left}
+@keyframes llenar{from{transform:scaleX(0)}}
+.ver-tabla[open] .scroll{animation:aparece .5s both}
+
+/* Métricas del modelo */
+.barras-f1 .fila{opacity:0;transform:translateX(-12px);transition:opacity .6s,transform .6s}
+.barras-f1.visible .fila{opacity:1;transform:none}
+.barras-f1 .fila:nth-child(2){transition-delay:.15s}.barras-f1 .fila:nth-child(3){transition-delay:.3s}
+.barras-f1 .fila.modelo .pista-f1 i{background:linear-gradient(90deg,var(--hipermaxi),#5aa3f0,var(--hipermaxi));background-size:200% 100%;animation:fluir 3s linear infinite}
+@keyframes fluir{to{background-position:-200% 0}}
+.tabla.metricas tr.mejor td:first-child{position:relative}
+
+/* Hallazgos y recomendaciones: uno tras otro, con el número que salta */
+.lista-num li{opacity:0;transform:translateX(-14px);transition:opacity .6s cubic-bezier(.2,.8,.2,1),transform .6s cubic-bezier(.2,.8,.2,1)}
+.lista-num li::before{transform:scale(0);transition:transform .5s cubic-bezier(.3,1.6,.5,1)}
+.visible .lista-num li,.lista-num.visible li{opacity:1;transform:none}
+.visible .lista-num li::before,.lista-num.visible li::before{transform:scale(1)}
+.lista-num li:nth-child(1),.lista-num li:nth-child(1)::before{transition-delay:.15s}
+.lista-num li:nth-child(2),.lista-num li:nth-child(2)::before{transition-delay:.3s}
+.lista-num li:nth-child(3),.lista-num li:nth-child(3)::before{transition-delay:.45s}
+.lista-num li:nth-child(4),.lista-num li:nth-child(4)::before{transition-delay:.6s}
+.lista-num li:nth-child(5),.lista-num li:nth-child(5)::before{transition-delay:.75s}
+
+/* Monitoreo: degradado que respira y botón con halo */
+.monitoreo{background:linear-gradient(120deg,var(--oscuro),#1c2a47,#14325a,var(--oscuro));background-size:300% 300%;animation:respira 12s ease infinite}
+@keyframes respira{50%{background-position:100% 50%}}
+.monitoreo .boton{position:relative}
+.monitoreo .boton::after{content:"";position:absolute;inset:0;border-radius:inherit;box-shadow:0 0 0 0 rgba(242,166,0,.55);animation:halo 2.4s ease-out infinite}
+@keyframes halo{70%,100%{box-shadow:0 0 0 14px rgba(242,166,0,0)}}
+
+/* Pipeline: una línea que recorre las etapas y cada paso se enciende */
+.pipeline{position:relative}
+.pipeline::before{content:"";position:absolute;left:16px;right:16px;top:30px;height:2px;background:linear-gradient(90deg,var(--ketal),var(--icnorte),var(--hipermaxi));transform:scaleX(0);transform-origin:left;transition:transform 1.6s cubic-bezier(.6,0,.2,1) .2s;z-index:0}
+.pipeline.visible::before{transform:scaleX(1)}
+.pipeline li{z-index:1}
+.pipeline li span{transition:background .4s,transform .4s}
+.pipeline.visible li span{animation:enciende .5s cubic-bezier(.3,1.6,.5,1) both}
+.pipeline.visible li:nth-child(1) span{animation-delay:.3s}.pipeline.visible li:nth-child(2) span{animation-delay:.55s}
+.pipeline.visible li:nth-child(3) span{animation-delay:.8s}.pipeline.visible li:nth-child(4) span{animation-delay:1.05s}
+.pipeline.visible li:nth-child(5) span{animation-delay:1.3s}.pipeline.visible li:nth-child(6) span{animation-delay:1.55s}
+@keyframes enciende{0%{transform:scale(.6);background:var(--oscuro)}60%{transform:scale(1.25)}100%{transform:scale(1);background:var(--hipermaxi)}}
+.pipeline li:hover{transform:translateY(-4px)}
+
+/* Pie */
+.pie p{opacity:.9}
+
+@media (max-width:980px){.pipeline::before{display:none}}
+@media (prefers-reduced-motion:reduce){
+  .seccion-cab h2{clip-path:none}.seccion-cab .sub,.barras-f1 .fila,.lista-num li{opacity:1;transform:none}
+  .lista-num li::before{transform:none}.kpi::before{transform:none}.pipeline::before{transform:none}
+  .seccion::before,.monitoreo,.monitoreo .boton::after{animation:none}
+}
+@media (max-width:560px){
+  .filtros{position:static}
+  .tabla.metricas{font-size:.72rem}
+  .tabla.metricas th,.tabla.metricas td{padding:6px 4px}
+  .tarjeta{overflow-x:auto}
+}

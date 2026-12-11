@@ -77,6 +77,8 @@ def indicadores(suc: pd.DataFrame, res: pd.DataFrame) -> dict:
             "unidad": "%",
             "formula": "Reseñas negativas capturadas con respuesta del negocio / reseñas negativas capturadas × 100",
         },
+        "negativas_capturadas": int(len(neg)),
+        "negativas_con_respuesta": int(neg["tiene_respuesta"].sum()),
         "sucursales_activas": int(len(act)),
         "sucursales_cerradas": int(suc["cerrado"].sum()),
         "resenas_google": int(total),

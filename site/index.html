@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Qué genera las quejas en los supermercados de Bolivia</title>
+<meta name="description" content="Análisis de reseñas de Google Maps de Hipermaxi, Fidalga, Ketal e IC Norte con un modelo que detecta quejas.">
+<link rel="stylesheet" href="styles.css">
+<script src="vendor/chart.umd.min.js" defer></script>
+<script src="app.js" defer></script>
+</head>
+<body>
+<header class="top">
+  <div class="wrap">
+    <p class="eyebrow">Big Data Analytics · Proyecto integrador</p>
+    <h1>Qué genera las quejas en los supermercados de Bolivia</h1>
+    <p class="lead">Reseñas de Google Maps de Hipermaxi, Fidalga, Ketal e IC Norte, y un modelo que detecta comentarios negativos por su texto.</p>
+    <p class="meta" id="meta">Cargando datos…</p>
+  </div>
+</header>
+
+<div id="error" class="error" hidden role="alert"></div>
+
+<main class="wrap" id="contenido" hidden>
+  <section class="filtros" aria-label="Filtros">
+    <label>Cadena
+      <select id="f-cadena"><option value="">Todas</option></select>
+    </label>
+    <label>Región
+      <select id="f-region"><option value="">Todas</option></select>
+    </label>
+    <label class="check"><input type="checkbox" id="f-cerradas"> Incluir sucursales cerradas</label>
+  </section>
+
+  <section class="kpis" id="kpis" aria-label="Indicadores"></section>
+
+  <section class="card">
+    <h2>Reseñas negativas por sucursal</h2>
+    <p class="sub">Porcentaje de reseñas de 1 y 2 estrellas sobre todas las reseñas de cada sucursal en Google (solo sucursales con 100 o más). Pasa el cursor para ver el detalle.</p>
+    <div class="chart tall"><canvas id="g-sucursales"></canvas></div>
+  </section>
+
+  <div class="grid2">
+    <section class="card">
+      <h2>Evolución trimestral</h2>
+      <p class="sub">% de reseñas negativas entre las reseñas capturadas, por trimestre de publicación (grupos con 5 o más reseñas).</p>
+      <div class="chart"><canvas id="g-trimestre"></canvas></div>
+    </section>
+    <section class="card">
+      <h2>De qué hablan los clientes</h2>
+      <p class="sub">Temas que Google detecta en las reseñas, sumados en las sucursales filtradas.</p>
+      <div class="chart"><canvas id="g-temas"></canvas></div>
+    </section>
+  </div>
+
+  <section class="card caso">
+    <h2>Caso Ketal: las reseñas anunciaron el cierre</h2>
+    <p>Las 7 sucursales de Ketal capturadas figuran como <strong>cerradas permanentemente</strong>. En sus últimas reseñas se repiten frases como <em>"ya casi no tiene nada"</em>, <em>"productos cerca del vencimiento"</em> o <em>"siempre cerrado"</em>. Es la señal más clara de que las reseñas sirven como alerta temprana. Activa "Incluir sucursales cerradas" para verlas en el gráfico.</p>
+  </section>
+
+  <section class="card" id="modelo">
+    <h2>Modelo: detectar una queja por su texto</h2>
+    <p class="sub" id="modelo-sub"></p>
+    <div class="grid2">
+      <div>
+        <table class="tabla" id="t-metricas"></table>
+        <p class="nota">F1 y recall se miden sobre la clase "negativa". La prueba usa las reseñas más recientes, que el modelo no vio al entrenar.</p>
+      </div>
+      <div class="chart"><canvas id="g-palabras"></canvas></div>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>Reseñas y predicción del modelo</h2>
+    <p class="sub"><span id="pred-resumen"></span></p>
+    <label class="check"><input type="checkbox" id="f-errores"> Mostrar solo los errores del modelo</label>
+    <div class="scroll"><table class="tabla" id="t-pred"></table></div>
+  </section>
+
+  <div class="grid2">
+    <section class="card">
+      <h2>Hallazgos</h2>
+      <ul id="hallazgos"></ul>
+    </section>
+    <section class="card">
+      <h2>Recomendaciones</h2>
+      <ul>
+        <li><strong>Responder las reseñas negativas.</strong> Hoy casi ninguna recibe respuesta del negocio; es la acción más barata para recuperar a un cliente insatisfecho.</li>
+        <li><strong>Priorizar por sucursal, no por cadena.</strong> La diferencia entre sucursales de una misma cadena es mayor que entre cadenas.</li>
+        <li><strong>Usar el modelo como filtro de alertas</strong> en comentarios sin estrellas (WhatsApp, Facebook, buzón) y revisar a mano lo que marque.</li>
+        <li><strong>Vigilar las tendencias</strong> de quejas por surtido y faltantes: en Ketal precedieron al cierre.</li>
+      </ul>
+    </section>
+  </div>
+
+  <section class="card monitoreo">
+    <h2>Monitoreo entre capturas</h2>
+    <p id="monitoreo-texto"></p>
+    <p><a class="boton" href="monitoreo/index.html" target="_blank" rel="noopener">Abrir el informe de Evidently</a></p>
+  </section>
+
+  <section class="card fuentes">
+    <h2>Fuentes, método y limitaciones</h2>
+    <ul id="fuentes"></ul>
+    <h3>Limitaciones</h3>
+    <ul>
+      <li>Una reseña es una opinión pública, no una medida de ventas, demanda ni satisfacción de todos los clientes.</li>
+      <li>Se capturaron como máximo 50 reseñas recientes por sucursal; los porcentajes por sucursal usan la distribución completa de estrellas que publica Google.</li>
+      <li>El 60 % de las reseñas no tiene texto y no entra al modelo. El modelo se entrenó con unas 720 reseñas y tiene errores, sobre todo con textos muy cortos o en otros idiomas.</li>
+      <li>SHAP muestra qué palabras usa el modelo, no prueba que esas palabras causen la mala calificación.</li>
+      <li>Los nombres de los autores de las reseñas no se extrajeron.</li>
+    </ul>
+  </section>
+</main>
+
+<footer class="wrap pie">
+  <p id="pie"></p>
+</footer>
+</body>
+</html>

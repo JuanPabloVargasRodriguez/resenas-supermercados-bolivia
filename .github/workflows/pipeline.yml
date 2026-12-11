@@ -1,0 +1,57 @@
+name: Validar, procesar y publicar
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: CI · pruebas, validación y generación del sitio
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - name: Instalar dependencias
+        run: pip install -r requirements.txt
+      - name: Pruebas del validador
+        run: pytest -q tests
+      - name: Validar los lotes de entrada (antes de limpiar)
+        run: python src/validar.py data/lotes --salida reporte_validacion.json
+      - name: Procesar datos y aplicar el modelo guardado
+        run: python src/procesar.py
+      - name: Monitoreo con Evidently
+        run: python src/monitoreo.py
+      - name: Guardar el reporte de validación
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: reporte-validacion
+          path: reporte_validacion.json
+          if-no-files-found: ignore
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+
+  deploy:
+    name: CD · publicar en GitHub Pages
+    needs: build            # solo corre si todo el job anterior pasó
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.despliegue.outputs.page_url }}
+    steps:
+      - id: despliegue
+        uses: actions/deploy-pages@v4

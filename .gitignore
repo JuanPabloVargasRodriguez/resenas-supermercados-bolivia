@@ -1,0 +1,6 @@
+__pycache__/
+.venv/
+reporte_validacion.json
+.ipynb_checkpoints/
+site/data/*.json
+site/monitoreo/

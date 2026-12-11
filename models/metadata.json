@@ -1,0 +1,46 @@
+{
+  "fecha_entrenamiento": "2026-12-11",
+  "captura": "2026-12-11",
+  "alpha": 3.0,
+  "variables": [
+    "texto",
+    "cadena"
+  ],
+  "objetivo": "negativa = estrellas <= 2",
+  "umbral": 0.5,
+  "separacion": "temporal 70/15/15 por fecha de publicación",
+  "n": {
+    "entrenamiento": 595,
+    "validacion": 128,
+    "prueba": 128
+  },
+  "prueba": {
+    "modelo (texto + cadena)": {
+      "f1_negativa": 0.71,
+      "precision_negativa": 0.733,
+      "recall_negativa": 0.688,
+      "exactitud_balanceada": 0.826,
+      "precision_promedio_AP": 0.787
+    },
+    "referencia: tasa de la cadena": {
+      "f1_negativa": 0.324,
+      "precision_negativa": 0.286,
+      "recall_negativa": 0.375,
+      "exactitud_balanceada": 0.621,
+      "precision_promedio_AP": 0.188
+    },
+    "referencia: siempre no negativa": {
+      "f1_negativa": 0.0,
+      "precision_negativa": 0.0,
+      "recall_negativa": 0.0,
+      "exactitud_balanceada": 0.5,
+      "precision_promedio_AP": 0.125
+    }
+  },
+  "versiones": {
+    "python": "3.13.18",
+    "scikit-learn": "1.10.0",
+    "pandas": "2.3.3",
+    "numpy": "2.5.5"
+  }
+}

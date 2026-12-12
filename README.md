@@ -49,7 +49,6 @@ Colab ─ limpieza, exploración, entrenamiento y SHAP ─► models/modelo_rese
 | `src/modelo.py` | Definición del modelo y métricas. |
 | `src/procesar.py` | Limpia, aplica el modelo guardado y genera `site/data/*.json`. |
 | `src/monitoreo.py` | Compara referencia y actualización con Evidently. |
-| `src/simular_drift.py` | Simulación controlada de drift con datos sintéticos: altera columnas a propósito y comprueba que Evidently detecta exactamente esas. Informe en `/monitoreo/simulacion/`. |
 | `models/` | Modelo entrenado en Colab, metadatos y pesos SHAP. |
 | `notebooks/` | Cuaderno de Colab (etapas 2 y 3). |
 | `site/` | Dashboard: HTML, CSS, JavaScript y Chart.js. |
@@ -64,7 +63,6 @@ pytest -q tests
 python src/validar.py data/lotes
 python src/procesar.py
 python src/monitoreo.py
-python src/simular_drift.py          # o --escenario todas --intensidad 0.3
 cd site && python -m http.server 8000                 # abrir http://localhost:8000
 ```
 

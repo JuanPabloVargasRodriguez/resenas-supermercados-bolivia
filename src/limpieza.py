@@ -19,7 +19,10 @@ EXCLUIR_NOMBRE = re.compile(r"farmacia|starbucks|sombrer|dep[oó]sito|distribuci
 # Ciudades de Google Maps agrupadas en su área metropolitana.
 REGION = {
     "Santa Cruz de la Sierra": "Santa Cruz", "Colinas del Urubó": "Santa Cruz", "La Guardia": "Santa Cruz",
-    "Cotoca": "Santa Cruz", "La Paz": "La Paz", "El Alto": "La Paz", "Cochabamba": "Cochabamba",
+    "Cotoca": "Santa Cruz", "Montero": "Santa Cruz", "Warnes": "Santa Cruz", "Porongo": "Santa Cruz",
+    "La Paz": "La Paz", "El Alto": "La Paz", "Viacha": "La Paz",
+    "Cochabamba": "Cochabamba", "Quillacollo": "Cochabamba", "Sacaba": "Cochabamba", "Tiquipaya": "Cochabamba",
+    "Colcapirhua": "Cochabamba",
 }
 
 

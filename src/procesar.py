@@ -93,7 +93,15 @@ def main() -> int:
         raise SystemExit("No hay lotes en data/lotes")
     procesados = {c.name: procesar_lote(c) for c in carpetas}
     ref_fecha, act_fecha = carpetas[0].name, carpetas[-1].name
-    suc, res_ultimo, reglas = procesados[act_fecha]
+    _, res_ultimo, reglas = procesados[act_fecha]
+
+    # Sucursales: la última observación de cada place_id. Google Maps no devuelve siempre los
+    # mismos lugares para una búsqueda; una sucursal que no aparece en la actualización conserva
+    # sus datos de la captura anterior (fecha_captura indica de cuándo son).
+    suc = pd.concat([s for s, _, _ in procesados.values()]).sort_values("fecha_captura")
+    suc = suc.drop_duplicates("place_id", keep="last").reset_index(drop=True)
+    dup = suc.groupby("sucursal").cumcount()
+    suc.loc[dup > 0, "sucursal"] = suc["sucursal"] + " (" + (dup + 1).astype(str) + ")"
 
     # Reseñas: unión de todas las capturas sin repetir review_id (la más reciente gana).
     res = pd.concat([r for _, r, _ in procesados.values()]).sort_values("fecha_captura")

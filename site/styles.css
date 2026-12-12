@@ -341,3 +341,6 @@ select:focus,input:focus,button:focus-visible,a:focus-visible{outline:none;borde
   .tabla.metricas th,.tabla.metricas td{padding:6px 4px}
   .tarjeta{overflow-x:auto}
 }
+
+.enlace-sim{display:inline-block;margin-left:18px;font-weight:600;color:inherit;opacity:.85;text-decoration:underline;text-underline-offset:3px}
+.enlace-sim:hover{opacity:1}

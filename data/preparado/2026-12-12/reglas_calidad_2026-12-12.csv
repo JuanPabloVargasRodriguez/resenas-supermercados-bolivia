@@ -1,0 +1,10 @@
+regla,antes,despues,afectados,accion
+Lugar repetido (mismo place_id),98,98,0,Se conserva uno
+Lugar que no es sala de supermercado de la cadena,98,51,47,"Excluido (bancos, cafeterías, farmacias, depósitos, tiendas dentro de malls)"
+Sucursal sin calificación ni reseñas,51,48,3,Excluida
+Sucursal cerrada,48,48,7,Se conserva como caso histórico; fuera de los indicadores de sucursales activas
+Reseña de un lugar excluido,11,10,1,Excluida
+Reseña repetida (mismo review_id),10,10,0,Se conserva una
+Estrellas fuera de 1 a 5,10,10,0,Excluida
+Fecha de publicación inválida,10,10,0,Excluida
+Reseña sin texto (solo estrellas),10,5,5,Se usa en indicadores; no entra al modelo
